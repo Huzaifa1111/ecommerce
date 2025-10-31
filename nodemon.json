@@ -1,0 +1,17 @@
+{
+  "watch": [
+    "app/**/*",
+    "lib/**/*",
+    "models/**/*",
+    "components/**/*",
+    "contexts/**/*",
+    "*.js"
+  ],
+  "ext": "js,jsx,json",
+  "ignore": [
+    ".next/**/*",
+    "node_modules/**/*"
+  ],
+  "exec": "next dev",
+  "verbose": true
+}
