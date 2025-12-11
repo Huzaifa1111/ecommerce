@@ -25,7 +25,11 @@ const OrderSchema = new mongoose.Schema({
       required: true,
       min: 1
     },
-    total: Number
+    total: Number,
+    reviewed: {  // ✅ NEW FIELD - Track if item has been reviewed
+      type: Boolean,
+      default: false
+    }
   }],
   subtotal: {
     type: Number,
@@ -75,7 +79,7 @@ const OrderSchema = new mongoose.Schema({
   },
   orderStatus: {
     type: String,
-    enum: ['pending', 'processing', 'shipped', 'delivered', 'cancelled'],
+    enum: ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'],
     default: 'pending'
   },
   trackingNumber: String,
@@ -83,7 +87,7 @@ const OrderSchema = new mongoose.Schema({
   notes: String
 }, {
   timestamps: true,
-  collection: 'orders' // Explicitly set collection name
+  collection: 'orders'
 });
 
 // Generate order number before saving
@@ -99,8 +103,5 @@ OrderSchema.pre('save', async function(next) {
   }
   next();
 });
-
-
-
 
 export default mongoose.models.Order || mongoose.model('Order', OrderSchema);

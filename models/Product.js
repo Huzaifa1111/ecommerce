@@ -1,3 +1,4 @@
+// models/Product.js - ENSURE TAGS ARE PROPERLY DEFINED
 import mongoose from 'mongoose';
 
 const ProductSchema = new mongoose.Schema({
@@ -21,23 +22,31 @@ const ProductSchema = new mongoose.Schema({
     type: Number,
     min: [0, 'Compare price cannot be negative']
   },
- images: [{
-  url: {
-    type: String,
-    required: true
-  },
-  publicId: String,
-  alt: String,
-  width: Number,
-  height: Number
-}],
+  images: [{
+    url: {
+      type: String,
+      required: true
+    },
+    publicId: String,
+    alt: String,
+    width: Number,
+    height: Number
+  }],
   category: {
     type: String,
     required: [true, 'Please provide a category'],
-    enum: ['electronics', 'clothing', 'books', 'home', 'sports', 'beauty']
+    enum: [
+      'smartphones', 'laptops', 'tablets', 'headphones', 'smartwatches',
+      'cameras', 'gaming', 'accessories', 'electronics', 'clothing', 
+      'books', 'home', 'sports', 'beauty'
+    ]
   },
   subcategory: String,
-  brand: String,
+  brand: {
+    type: String,
+    required: [true, 'Please provide a brand'],
+    trim: true
+  },
   inventory: {
     type: Number,
     required: true,
@@ -49,7 +58,11 @@ const ProductSchema = new mongoose.Schema({
     unique: true,
     sparse: true
   },
-  tags: [String],
+  tags: {
+    type: [String],
+    default: [],
+    index: true // Add index for better tag search performance
+  },
   featured: {
     type: Boolean,
     default: false
@@ -59,28 +72,12 @@ const ProductSchema = new mongoose.Schema({
     default: true
   },
   specifications: mongoose.Schema.Types.Mixed,
-  reviews: [{
-    user: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User'
-    },
-    rating: {
-      type: Number,
-      min: 1,
-      max: 5,
-      required: true
-    },
-    comment: String,
-    createdAt: {
-      type: Date,
-      default: Date.now
-    }
-  }],
   averageRating: {
     type: Number,
     default: 0,
     min: 0,
-    max: 5
+    max: 5,
+    set: val => Math.round(val * 10) / 10
   },
   reviewCount: {
     type: Number,
@@ -88,16 +85,15 @@ const ProductSchema = new mongoose.Schema({
   }
 }, {
   timestamps: true,
-  collection: 'products' // Explicitly set collection name
+  collection: 'products'
 });
 
-// Update average rating when reviews change
-ProductSchema.pre('save', function(next) {
-  if (this.reviews.length > 0) {
-    this.averageRating = this.reviews.reduce((acc, item) => item.rating + acc, 0) / this.reviews.length;
-    this.reviewCount = this.reviews.length;
-  }
-  next();
-});
+// Create indexes for better search performance
+ProductSchema.index({ name: 1 });
+ProductSchema.index({ brand: 1 });
+ProductSchema.index({ category: 1 });
+ProductSchema.index({ tags: 1 });
+ProductSchema.index({ published: 1 });
+ProductSchema.index({ name: 'text', brand: 'text', category: 'text', tags: 'text' });
 
 export default mongoose.models.Product || mongoose.model('Product', ProductSchema);

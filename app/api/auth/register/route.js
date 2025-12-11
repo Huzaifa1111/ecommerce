@@ -7,12 +7,11 @@ export async function POST(request) {
   try {
     console.log('🔄 Register API called');
     
-    // Connect to database
     await connectToDatabase();
     console.log('✅ Database connected');
 
-    const { name, email, password } = await request.json();
-    console.log('📝 Registration data:', { name, email });
+    const { name, email, password, role = 'user' } = await request.json();
+    console.log('📝 Registration data:', { name, email, role });
 
     // Check if user exists
     const existingUser = await User.findOne({ email });
@@ -24,14 +23,21 @@ export async function POST(request) {
       );
     }
 
-    // Create user
+    // Create user - admin users will be auto-approved via the pre-save hook
     console.log('👤 Creating user...');
     const user = await User.create({
       name,
       email,
       password,
+      role
     });
-    console.log('✅ User created:', user.email);
+
+    const isAdmin = role === 'admin';
+    const statusMessage = isAdmin 
+      ? 'Registration successful! Admin account created.' 
+      : 'Registration successful! Waiting for admin approval.';
+
+    console.log(`✅ User created: ${user.email}, Role: ${user.role}, Status: ${user.status}`);
 
     // Generate token
     const token = jwt.sign(
@@ -45,11 +51,13 @@ export async function POST(request) {
       name: user.name,
       email: user.email,
       role: user.role,
+      status: user.status
     };
 
     const response = NextResponse.json({
       success: true,
       user: userResponse,
+      message: statusMessage
     });
 
     // Set cookie
@@ -60,7 +68,7 @@ export async function POST(request) {
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
-    console.log('🎉 Registration completed successfully');
+    console.log('🎉 Registration completed');
     return response;
 
   } catch (error) {

@@ -29,20 +29,20 @@ export default function ProductCard({ product }) {
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow duration-300">
+    <div className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow duration-300 relative group">
       <Link href={`/products/${product._id}`}>
         <div className="aspect-w-1 aspect-h-1 w-full overflow-hidden bg-gray-200 cursor-pointer">
           <img
             src={product.images[0]?.url || '/placeholder-product.jpg'}
             alt={product.name}
-            className="h-48 w-full object-cover object-center group-hover:opacity-75 transition-opacity"
+            className="h-48 w-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
           />
         </div>
       </Link>
       
       <div className="p-4">
         <Link href={`/products/${product._id}`}>
-          <h3 className="text-lg font-semibold text-gray-900 hover:text-blue-600 cursor-pointer line-clamp-2">
+          <h3 className="text-lg font-semibold text-gray-900 hover:text-blue-600 cursor-pointer line-clamp-2 transition-colors">
             {product.name}
           </h3>
         </Link>
@@ -85,7 +85,11 @@ export default function ProductCard({ product }) {
             </span>
           </button>
           
-          <Link href={`/products/${product._id}`} className="flex items-center justify-center px-3 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 transition-colors">
+          <Link 
+            href={`/products/${product._id}`} 
+            className="flex items-center justify-center px-3 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 transition-colors"
+            title="View details"
+          >
             <EyeIcon />
           </Link>
         </div>

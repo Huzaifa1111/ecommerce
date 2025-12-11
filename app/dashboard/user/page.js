@@ -1,17 +1,20 @@
 'use client';
 import { useAuth } from '../../../contexts/AuthContext';
+import { useCart } from '../../../contexts/CartContext';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 export default function UserDashboard() {
   const { user, loading, isAuthenticated, logout } = useAuth();
+  const { getCartItemsCount } = useCart();
   const router = useRouter();
   const [stats, setStats] = useState({
     orders: 0,
     cartItems: 0,
     wishlist: 0
   });
+  const [recentOrders, setRecentOrders] = useState([]);
 
   useEffect(() => {
     if (!loading && !isAuthenticated) {
@@ -19,17 +22,48 @@ export default function UserDashboard() {
     }
   }, [loading, isAuthenticated, router]);
 
-  // Fetch user stats (you can replace with actual API calls later)
+  // Fetch real user stats
   useEffect(() => {
-    if (isAuthenticated) {
-      // Mock data for now - replace with actual API calls
-      setStats({
-        orders: 0,
-        cartItems: 3, // Example
-        wishlist: 2   // Example
-      });
+    if (isAuthenticated && user) {
+      fetchUserStats();
+      fetchRecentOrders();
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user]);
+
+  const fetchUserStats = async () => {
+    try {
+      const [ordersRes, cartRes, wishlistRes] = await Promise.all([
+        fetch('/api/orders'),
+        fetch('/api/cart'),
+        fetch('/api/user/wishlist')
+      ]);
+
+      const ordersData = await ordersRes.json();
+      const cartData = await cartRes.json();
+      const wishlistData = await wishlistRes.json();
+
+      setStats({
+        orders: ordersData.success ? ordersData.orders.length : 0,
+        cartItems: cartData.success ? getCartItemsCount() : 0,
+        wishlist: wishlistData.success ? wishlistData.wishlist.length : 0
+      });
+    } catch (error) {
+      console.error('Error fetching user stats:', error);
+    }
+  };
+
+  const fetchRecentOrders = async () => {
+    try {
+      const res = await fetch('/api/orders?limit=3');
+      const data = await res.json();
+
+      if (data.success) {
+        setRecentOrders(data.orders.slice(0, 3));
+      }
+    } catch (error) {
+      console.error('Error fetching recent orders:', error);
+    }
+  };
 
   if (loading) {
     return (
@@ -88,7 +122,7 @@ export default function UserDashboard() {
                 </svg>
               </div>
             </div>
-            <Link href="/orders" className="text-blue-600 hover:text-blue-700 text-sm font-medium mt-4 block">
+            <Link href="/dashboard/user/orders" className="text-blue-600 hover:text-blue-700 text-sm font-medium mt-4 block">
               View all orders →
             </Link>
           </div>
@@ -110,19 +144,20 @@ export default function UserDashboard() {
             </Link>
           </div>
 
+
           <div className="bg-white rounded-lg shadow-md p-6 border-l-4 border-purple-500">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-gray-600">Wishlist</p>
+                <p className="text-sm font-medium text-gray-600">Wishlist Items</p>
                 <p className="text-2xl font-bold text-gray-900">{stats.wishlist}</p>
               </div>
-            <div className="bg-purple-100 p-3 rounded-full">
+              <div className="bg-purple-100 p-3 rounded-full">
                 <svg className="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
                 </svg>
               </div>
             </div>
-            <Link href="/wishlist" className="text-purple-600 hover:text-purple-700 text-sm font-medium mt-4 block">
+            <Link href="/dashboard/user/wishlist" className="text-purple-600 hover:text-purple-700 text-sm font-medium mt-4 block">
               View wishlist →
             </Link>
           </div>
@@ -142,7 +177,7 @@ export default function UserDashboard() {
             </div>
           </Link>
 
-          <Link href="/orders" className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow border border-gray-200">
+          <Link href="/dashboard/user/orders" className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow border border-gray-200">
             <div className="text-center">
               <div className="bg-green-100 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4">
                 <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -154,7 +189,7 @@ export default function UserDashboard() {
             </div>
           </Link>
 
-          <Link href="/profile" className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow border border-gray-200">
+          <Link href="/dashboard/user/profile" className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow border border-gray-200">
             <div className="text-center">
               <div className="bg-purple-100 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4">
                 <svg className="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -166,7 +201,7 @@ export default function UserDashboard() {
             </div>
           </Link>
 
-          <Link href="/settings" className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow border border-gray-200">
+          <Link href="/dashboard/user/settings" className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow border border-gray-200">
             <div className="text-center">
               <div className="bg-orange-100 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4">
                 <svg className="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -182,17 +217,44 @@ export default function UserDashboard() {
 
         {/* Recent Activity */}
         <div className="bg-white rounded-lg shadow-md p-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Recent Activity</h2>
-          <div className="text-center py-8">
-            <svg className="w-12 h-12 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
-            <p className="text-gray-600">No recent activity yet</p>
-            <p className="text-sm text-gray-500 mt-2">Your recent orders and activities will appear here</p>
-            <Link href="/products" className="inline-block mt-4 bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 transition-colors">
-              Start Shopping
-            </Link>
-          </div>
+          <h2 className="text-xl font-semibold text-gray-900 mb-4">Recent Orders</h2>
+          {recentOrders.length === 0 ? (
+            <div className="text-center py-8">
+              <svg className="w-12 h-12 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+              </svg>
+              <p className="text-gray-600">No recent orders yet</p>
+              <p className="text-sm text-gray-500 mt-2">Your recent orders will appear here</p>
+              <Link href="/products" className="inline-block mt-4 bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 transition-colors">
+                Start Shopping
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {recentOrders.map((order) => (
+                <div key={order._id} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg">
+                  <div>
+                    <p className="font-medium text-gray-900">Order #{order.orderNumber}</p>
+                    <p className="text-sm text-gray-600">
+                      {order.items.length} items • ${order.total?.toFixed(2)}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {new Date(order.createdAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <span className={`px-3 py-1 text-sm font-semibold rounded-full ${order.orderStatus === 'delivered' ? 'bg-green-100 text-green-800' :
+                      order.orderStatus === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                        'bg-blue-100 text-blue-800'
+                    }`}>
+                    {order.orderStatus}
+                  </span>
+                </div>
+              ))}
+              <Link href="/dashboard/user/orders" className="block text-center text-blue-600 hover:text-blue-700 font-medium">
+                View all orders →
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </div>

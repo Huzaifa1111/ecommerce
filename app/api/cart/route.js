@@ -126,3 +126,49 @@ export async function POST(request) {
   }
 }
 
+
+export async function DELETE(request) {
+  try {
+    await connectToDatabase();
+    
+    const userId = await getUserIdFromToken(request);
+    
+    if (!userId) {
+      return NextResponse.json(
+        { success: false, error: 'Please login to modify cart' },
+        { status: 401 }
+      );
+    }
+
+    const { searchParams } = new URL(request.url);
+    const productId = searchParams.get('productId');
+
+    if (productId) {
+      // Remove specific item
+      await Cart.findOneAndUpdate(
+        { user: userId },
+        { $pull: { items: { product: productId } } }
+      );
+    } else {
+      // Clear entire cart
+      await Cart.findOneAndUpdate(
+        { user: userId },
+        { items: [] }
+      );
+    }
+
+    const cart = await Cart.findOne({ user: userId }).populate('items.product');
+    
+    return NextResponse.json({
+      success: true,
+      items: cart?.items || []
+    });
+  } catch (error) {
+    console.error('Cart delete error:', error);
+    return NextResponse.json(
+      { success: false, error: 'Failed to update cart' },
+      { status: 500 }
+    );
+  }
+}
+

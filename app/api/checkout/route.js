@@ -1,4 +1,3 @@
-// app/api/checkout/route.js
 import { NextResponse } from 'next/server';
 import connectToDatabase from '../../../lib/mongodb';
 import Cart from '../../../models/Cart';
@@ -69,6 +68,10 @@ export async function POST(request) {
       return `ORD-${timestamp}-${random}`;
     };
 
+    // ✅ FIXED: Set proper payment status based on payment method
+    const paymentStatus = paymentMethod === 'cod' ? 'pending' : 'paid';
+    const orderStatus = paymentMethod === 'cod' ? 'confirmed' : 'pending';
+
     // Create order
     const order = await Order.create({
       user: userId,
@@ -86,8 +89,8 @@ export async function POST(request) {
       total,
       shippingAddress,
       paymentMethod,
-      paymentStatus: 'pending',
-      orderStatus: 'pending'
+      paymentStatus, // ✅ FIXED: COD: 'pending', Card: 'paid'
+      orderStatus    // ✅ FIXED: COD: 'confirmed', Card: 'pending'
     });
 
     // Update inventory
@@ -106,7 +109,7 @@ export async function POST(request) {
 
     let clientSecret = null;
 
-    // Create Stripe payment intent if payment method is card
+    // Create Stripe payment intent only for card payments
     if (paymentMethod === 'card') {
       const paymentIntent = await stripe.paymentIntents.create({
         amount: Math.round(total * 100),
@@ -119,6 +122,16 @@ export async function POST(request) {
       });
 
       clientSecret = paymentIntent.client_secret;
+      
+      // ✅ FIXED: Update order payment status to paid for card payments
+      await Order.findByIdAndUpdate(order._id, {
+        paymentStatus: 'paid',
+        paymentResult: {
+          id: paymentIntent.id,
+          status: paymentIntent.status,
+          update_time: new Date().toISOString()
+        }
+      });
     }
 
     await order.populate('items.product');
@@ -126,7 +139,9 @@ export async function POST(request) {
     return NextResponse.json({
       success: true,
       order,
-      clientSecret
+      clientSecret,
+      paymentMethod,
+      requiresPayment: paymentMethod === 'card'
     }, { status: 201 });
 
   } catch (error) {

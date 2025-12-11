@@ -8,34 +8,50 @@ import Stripe from 'stripe';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
+// Generate order number function
+const generateOrderNumber = () => {
+  const timestamp = Date.now();
+  const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+  return `ORD-${timestamp}-${random}`;
+};
+
 export async function GET(request) {
   try {
-    await connectToDatabase(); // Add this line
+    await connectToDatabase();
     const userId = await getUserIdFromToken(request);
     
-    if (!userId) {
-      return NextResponse.json(
-        { success: false, error: 'Please login to view orders' },
-        { status: 401 }
-      );
-    }
-
     const { searchParams } = new URL(request.url);
+    const all = searchParams.get('all');
     const page = parseInt(searchParams.get('page')) || 1;
     const limit = parseInt(searchParams.get('limit')) || 10;
 
     const skip = (page - 1) * limit;
 
+    // Handle query for admin vs user
+    let query = {};
+    if (all === 'true') {
+      // Admin can see all orders
+      query = {};
+    } else {
+      // Regular user can only see their own orders
+      if (!userId) {
+        return NextResponse.json(
+          { success: false, error: 'Please login to view orders' },
+          { status: 401 }
+        );
+      }
+      query = { user: userId };
+    }
+
     const [orders, total] = await Promise.all([
-      Order.find({ user: userId })
+      Order.find(query)
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
-        .populate('items.product'),
-      Order.countDocuments({ user: userId })
+        .populate('items.product')
+        .populate('user', 'name email'),
+      Order.countDocuments(query)
     ]);
-
-    const totalPages = Math.ceil(total / limit);
 
     return NextResponse.json({
       success: true,
@@ -44,7 +60,7 @@ export async function GET(request) {
         page,
         limit,
         total,
-        totalPages
+        totalPages: Math.ceil(total / limit)
       }
     });
   } catch (error) {
@@ -70,7 +86,7 @@ export async function POST(request) {
       );
     }
 
-    // Get user's cart with product validation
+    // Get user's cart
     const cart = await Cart.findOne({ user: userId }).populate('items.product');
     
     if (!cart || cart.items.length === 0) {
@@ -80,7 +96,7 @@ export async function POST(request) {
       );
     }
 
-    // Filter out any items where product is null or doesn't exist
+    // Filter valid items
     const validCartItems = cart.items.filter(item => item.product && item.product.price);
 
     if (validCartItems.length === 0) {
@@ -90,24 +106,16 @@ export async function POST(request) {
       );
     }
 
-    // If some items were invalid, update the cart
-    if (validCartItems.length !== cart.items.length) {
-      await Cart.findOneAndUpdate(
-        { user: userId },
-        { items: validCartItems }
-      );
-    }
-
-    // Calculate totals using only valid items
+    // Calculate totals
     const subtotal = validCartItems.reduce((total, item) => {
       return total + (item.product.price * item.quantity);
     }, 0);
 
-    const tax = subtotal * 0.1; // 10% tax
+    const tax = subtotal * 0.1;
     const shipping = subtotal > 50 ? 0 : 10;
     const total = subtotal + tax + shipping;
 
-    // Check inventory for valid items
+    // Check inventory
     for (const item of validCartItems) {
       if (item.product.inventory < item.quantity) {
         return NextResponse.json(
@@ -117,9 +125,10 @@ export async function POST(request) {
       }
     }
 
-    // Create order with only valid items
+    // Create order
     const order = await Order.create({
       user: userId,
+      orderNumber: generateOrderNumber(),
       items: validCartItems.map(item => ({
         product: item.product._id,
         name: item.product.name,
@@ -132,10 +141,12 @@ export async function POST(request) {
       shipping,
       total,
       shippingAddress,
-      paymentMethod
+      paymentMethod,
+      paymentStatus: paymentMethod === 'card' ? 'pending' : 'paid',
+      orderStatus: 'pending'
     });
 
-    // Update inventory for valid items
+    // Update inventory
     for (const item of validCartItems) {
       await Product.findByIdAndUpdate(
         item.product._id,
@@ -143,18 +154,18 @@ export async function POST(request) {
       );
     }
 
-    // Clear cart (or set to only valid items if you want to keep valid ones)
+    // Clear cart
     await Cart.findOneAndUpdate(
       { user: userId },
-      { items: [] } // Clear entire cart, or use { items: validCartItems } to keep valid ones
+      { items: [] }
     );
 
     let clientSecret = null;
 
-    // Create Stripe payment intent if payment method is card
+    // Stripe payment
     if (paymentMethod === 'card') {
       const paymentIntent = await stripe.paymentIntents.create({
-        amount: Math.round(total * 100), // Convert to cents
+        amount: Math.round(total * 100),
         currency: 'usd',
         metadata: {
           orderId: order._id.toString(),
@@ -170,8 +181,7 @@ export async function POST(request) {
     return NextResponse.json({
       success: true,
       order,
-      clientSecret,
-      message: validCartItems.length !== cart.items.length ? 'Some invalid items were removed from your cart' : undefined
+      clientSecret
     }, { status: 201 });
   } catch (error) {
     console.error('Order creation error:', error);
@@ -181,32 +191,3 @@ export async function POST(request) {
     );
   }
 }
-
-
-// app/api/orders/route.js - Update the order creation part
-// Create order with manually generated order number
-const generateOrderNumber = () => {
-  const timestamp = Date.now();
-  const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
-  return `ORD-${timestamp}-${random}`;
-};
-
-const order = await Order.create({
-  user: userId,
-  orderNumber: generateOrderNumber(), // Add this line
-  items: validCartItems.map(item => ({
-    product: item.product._id,
-    name: item.product.name,
-    image: item.product.images[0]?.url,
-    price: item.product.price,
-    quantity: item.quantity
-  })),
-  subtotal,
-  tax,
-  shipping,
-  total,
-  shippingAddress,
-  paymentMethod,
-  paymentStatus: paymentMethod === 'card' ? 'pending' : 'paid',
-  orderStatus: 'pending'
-});

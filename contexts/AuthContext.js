@@ -1,3 +1,4 @@
+// contexts/AuthContext.js - SIMPLIFIED (REMOVE 2FA LOGIC)
 'use client';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -86,12 +87,23 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const loginWithGoogle = async () => {
+    try {
+      window.location.href = '/api/auth/google';
+      return { success: true };
+    } catch (error) {
+      console.error('Google login failed:', error);
+      return { success: false, error: 'Google login failed' };
+    }
+  };
+
   const value = {
     user,
     loading,
     login,
     register,
     logout,
+    loginWithGoogle,
     isAuthenticated: !!user,
     isAdmin: user?.role === 'admin'
   };

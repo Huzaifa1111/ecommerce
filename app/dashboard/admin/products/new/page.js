@@ -143,13 +143,41 @@ export default function AddProduct() {
   }
 
   const categories = [
-    'electronics',
-    'clothing', 
-    'books',
-    'home',
-    'sports',
-    'beauty'
-  ];
+  'smartphones',
+  'laptops', 
+  'tablets',
+  'headphones',
+  'smartwatches',
+  'cameras',
+  'gaming',
+  'accessories',
+  'electronics',
+  'clothing',
+  'books',
+  'home',
+  'sports',
+  'beauty'
+];
+
+const formatCategoryName = (category) => {
+  const categoryMap = {
+    'smartphones': 'Smartphones',
+    'laptops': 'Laptops',
+    'tablets': 'Tablets',
+    'headphones': 'Headphones',
+    'smartwatches': 'Smart Watches',
+    'cameras': 'Cameras',
+    'gaming': 'Gaming',
+    'accessories': 'Accessories',
+    'electronics': 'Electronics',
+    'clothing': 'Clothing',
+    'books': 'Books',
+    'home': 'Home',
+    'sports': 'Sports',
+    'beauty': 'Beauty'
+  };
+  return categoryMap[category] || category;
+};
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
@@ -209,19 +237,19 @@ export default function AddProduct() {
                     Category *
                   </label>
                   <select
-                    id="category"
-                    name="category"
-                    required
-                    value={formData.category}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    {categories.map(category => (
-                      <option key={category} value={category}>
-                        {category.charAt(0).toUpperCase() + category.slice(1)}
-                      </option>
-                    ))}
-                  </select>
+  id="category"
+  name="category"
+  required
+  value={formData.category}
+  onChange={handleChange}
+  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+>
+  {categories.map(category => (
+    <option key={category} value={category}>
+      {formatCategoryName(category)}
+    </option>
+  ))}
+</select>
                 </div>
 
                 <div>

@@ -1,13 +1,21 @@
 export default function ProductFilter({ filters, onFilterChange }) {
   const categories = [
-    { value: 'all', label: 'All Categories' },
-    { value: 'electronics', label: 'Electronics' },
-    { value: 'clothing', label: 'Clothing' },
-    { value: 'books', label: 'Books' },
-    { value: 'home', label: 'Home' },
-    { value: 'sports', label: 'Sports' },
-    { value: 'beauty', label: 'Beauty' }
-  ];
+  { value: 'all', label: 'All Categories' },
+  { value: 'smartphones', label: 'Smartphones' },
+  { value: 'laptops', label: 'Laptops' },
+  { value: 'tablets', label: 'Tablets' },
+  { value: 'headphones', label: 'Headphones' },
+  { value: 'smartwatches', label: 'Smart Watches' },
+  { value: 'cameras', label: 'Cameras' },
+  { value: 'gaming', label: 'Gaming' },
+  { value: 'accessories', label: 'Accessories' },
+  { value: 'electronics', label: 'Electronics' },
+  { value: 'clothing', label: 'Clothing' },
+  { value: 'books', label: 'Books' },
+  { value: 'home', label: 'Home' },
+  { value: 'sports', label: 'Sports' },
+  { value: 'beauty', label: 'Beauty' }
+];
 
   return (
     <div className="bg-white p-6 rounded-lg border border-gray-200">

@@ -1,18 +1,20 @@
+// app/api/products/route.js - ENSURE THIS EXISTS AND WORKS
 import { NextResponse } from 'next/server';
-import connectToDatabase from '../../../lib/mongodb';
-import Product from '../../../models/Product';
+import connectToDatabase from '@/lib/mongodb';
+import Product from '@/models/Product';
 
 export async function GET(request) {
   try {
     await connectToDatabase();
 
     const { searchParams } = new URL(request.url);
-    const page = parseInt(searchParams.get('page')) || 1;
-    const limit = parseInt(searchParams.get('limit')) || 12;
     const category = searchParams.get('category');
     const search = searchParams.get('search');
-    const sort = searchParams.get('sort') || 'createdAt';
-    const featured = searchParams.get('featured');
+    const minPrice = searchParams.get('minPrice');
+    const maxPrice = searchParams.get('maxPrice');
+    const sort = searchParams.get('sort') || 'newest';
+    const page = parseInt(searchParams.get('page')) || 1;
+    const limit = 12;
 
     let query = { published: true };
 
@@ -25,14 +27,17 @@ export async function GET(request) {
     if (search) {
       query.$or = [
         { name: { $regex: search, $options: 'i' } },
+        { brand: { $regex: search, $options: 'i' } },
         { description: { $regex: search, $options: 'i' } },
         { tags: { $in: [new RegExp(search, 'i')] } }
       ];
     }
 
-    // Featured filter
-    if (featured === 'true') {
-      query.featured = true;
+    // Price range filter
+    if (minPrice || maxPrice) {
+      query.price = {};
+      if (minPrice) query.price.$gte = parseFloat(minPrice);
+      if (maxPrice) query.price.$lte = parseFloat(maxPrice);
     }
 
     // Sort options
@@ -48,24 +53,24 @@ export async function GET(request) {
         sortOptions = { name: 1 };
         break;
       case 'rating':
-        sortOptions = { averageRating: -1 };
+        sortOptions = { averageRating: -1, reviewCount: -1 };
         break;
+      case 'newest':
       default:
         sortOptions = { createdAt: -1 };
+        break;
     }
 
+    // Execute query with pagination
     const skip = (page - 1) * limit;
+    
+    const products = await Product.find(query)
+      .sort(sortOptions)
+      .skip(skip)
+      .limit(limit)
+      .lean();
 
-    const [products, total] = await Promise.all([
-      Product.find(query)
-        .sort(sortOptions)
-        .skip(skip)
-        .limit(limit)
-        .lean(),
-      Product.countDocuments(query)
-    ]);
-
-    const totalPages = Math.ceil(total / limit);
+    const total = await Product.countDocuments(query);
 
     return NextResponse.json({
       success: true,
@@ -74,53 +79,16 @@ export async function GET(request) {
         page,
         limit,
         total,
-        totalPages,
-        hasNext: page < totalPages,
+        totalPages: Math.ceil(total / limit),
+        hasNext: page < Math.ceil(total / limit),
         hasPrev: page > 1
       }
     });
 
   } catch (error) {
-    console.error('Products fetch error:', error);
+    console.error('Products API error:', error);
     return NextResponse.json(
       { success: false, error: 'Failed to fetch products' },
-      { status: 500 }
-    );
-  }
-}
-
-export async function POST(request) {
-  try {
-    console.log('🔄 POST /api/products - Creating product...');
-    await connectToDatabase();
-    console.log('✅ Database connected');
-
-    const body = await request.json();
-    console.log('📦 Product data received:', body);
-
-    // Create product
-    const product = await Product.create({
-      ...body,
-      sku: body.sku || `SKU-${Date.now()}`
-    });
-
-    console.log('✅ Product created successfully:', product.name);
-
-    return NextResponse.json({
-      success: true,
-      product
-    }, { status: 201 });
-
-  } catch (error) {
-    console.error('💥 POST /api/products error:', error);
-    console.error('💥 Error details:', error.message);
-    
-    return NextResponse.json(
-      { 
-        success: false, 
-        error: 'Failed to create product',
-        details: error.message
-      },
       { status: 500 }
     );
   }

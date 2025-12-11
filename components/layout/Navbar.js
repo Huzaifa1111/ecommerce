@@ -1,8 +1,11 @@
+// components/layout/Navbar.js - UPDATED VERSION
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
+import SearchBar from './SearchBar';
+import CategoryDropdown from './CategoryDropdown';
 import { 
   ShoppingCartIcon, 
   UserIcon, 
@@ -30,13 +33,25 @@ export default function Navbar() {
             <span className="text-xl font-bold text-gray-900">E-Store</span>
           </Link>
 
+          {/* Search Bar - Center */}
+          <div className="hidden md:block flex-1 max-w-lg mx-8">
+            <SearchBar />
+          </div>
+
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center space-x-8">
+          <div className="hidden md:flex items-center space-x-6">
             <Link href="/" className="text-gray-700 hover:text-blue-600 transition-colors">
               Home
             </Link>
-            <Link href="/products" className="text-gray-700 hover:text-blue-600 transition-colors">
-              Products
+            
+            {/* Products with Category Dropdown */}
+            <CategoryDropdown />
+            
+            <Link href="/about" className="text-gray-700 hover:text-blue-600 transition-colors">
+              About Us
+            </Link>
+            <Link href="/contact" className="text-gray-700 hover:text-blue-600 transition-colors">
+              Contact Us
             </Link>
             
             {isAuthenticated ? (
@@ -97,13 +112,15 @@ export default function Navbar() {
           </div>
         </div>
 
+        {/* Mobile Search Bar */}
+        <div className="md:hidden pb-4">
+          <SearchBar />
+        </div>
+
         {/* Mobile Navigation */}
         {isMenuOpen && (
           <div className="md:hidden py-4 border-t border-gray-200">
             <div className="flex flex-col space-y-4">
-              <Link href="/dashboard/user" className="text-gray-700 hover:text-blue-600 transition-colors">
-  Dashboard
-</Link>
               <Link 
                 href="/" 
                 className="text-gray-700 hover:text-blue-600 transition-colors"
@@ -116,7 +133,21 @@ export default function Navbar() {
                 className="text-gray-700 hover:text-blue-600 transition-colors"
                 onClick={() => setIsMenuOpen(false)}
               >
-                Products
+                All Products
+              </Link>
+              <Link 
+                href="/about" 
+                className="text-gray-700 hover:text-blue-600 transition-colors"
+                onClick={() => setIsMenuOpen(false)}
+              >
+                About Us
+              </Link>
+              <Link 
+                href="/contact" 
+                className="text-gray-700 hover:text-blue-600 transition-colors"
+                onClick={() => setIsMenuOpen(false)}
+              >
+                Contact Us
               </Link>
               
               {isAuthenticated ? (
@@ -128,11 +159,15 @@ export default function Navbar() {
                   >
                     Dashboard
                   </Link>
-                 {user?.role === 'admin' && (
-  <Link href="/dashboard/admin" className="text-gray-700 hover:text-blue-600 transition-colors">
-    Admin
-  </Link>
-)}
+                  {user?.role === 'admin' && (
+                    <Link 
+                      href="/dashboard/admin" 
+                      className="text-gray-700 hover:text-blue-600 transition-colors"
+                      onClick={() => setIsMenuOpen(false)}
+                    >
+                      Admin
+                    </Link>
+                  )}
                   <button
                     onClick={handleLogout}
                     className="text-left text-gray-700 hover:text-blue-600 transition-colors"
